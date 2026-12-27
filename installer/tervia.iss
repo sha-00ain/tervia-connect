@@ -1,7 +1,7 @@
 [Setup]
 AppId=com.aethryonlabs.terviaconnect
 AppName=Tervia Connect
-AppVersion={#Ver}
+AppVersion={#AppVer}
 AppPublisher=Aethryon Labs
 AppCopyright=Md. Shakil Hossain, Aethryon Labs
 DefaultDirName={autopf}\Tervia Connect
@@ -10,7 +10,7 @@ PrivilegesRequired=lowest
 LicenseFile=..\LICENSE
 InfoBeforeFile=..\NOTICE
 OutputDir=..\dist
-OutputBaseFilename=TerviaConnect-Setup-{#Ver}
+OutputBaseFilename=TerviaConnect-Setup-{#AppVer}
 
 [Files]
 Source: "..\target\release\tervia-connect.exe"; DestDir: "{app}"

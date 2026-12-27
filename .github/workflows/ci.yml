@@ -28,7 +28,9 @@ jobs:
           (Get-Content NOTICE) -replace 'YOUR_GITHUB_USERNAME/tervia-connect', $env:GITHUB_REPOSITORY | Set-Content NOTICE
           choco install innosetup -y --no-progress
           $ver = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVer=$ver" installer\tervia.iss
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVer=$ver" installer\tervia.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
           Compress-Archive -Path target\release\tervia-connect.exe,LICENSE,NOTICE -DestinationPath "dist\TerviaConnect-Portable-$ver.zip"
       - if: runner.os == 'Windows'
         uses: actions/upload-artifact@v4
