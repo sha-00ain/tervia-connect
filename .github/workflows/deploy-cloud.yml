@@ -1,0 +1,16 @@
+name: Deploy cloud
+on:
+  workflow_dispatch:
+  push:
+    paths: ['worker/**', 'src/viewer.html', 'src/links.js']
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: node worker/build.mjs
+      - run: npx --yes wrangler@4.40.0 deploy
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

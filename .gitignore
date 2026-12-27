@@ -1,0 +1,3 @@
+target/
+worker/public/
+worker/.wrangler/

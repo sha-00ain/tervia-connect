@@ -1,0 +1,41 @@
+name: CI
+on: [push, pull_request]
+env:
+  TERVIA_CLOUD: ${{ vars.TERVIA_CLOUD }}
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libclang-dev libxcb1-dev libxrandr-dev libdbus-1-dev libpipewire-0.3-dev libwayland-dev libegl-dev libxdo-dev libxkbcommon-dev libgbm-dev libdrm-dev
+      - run: rustup component add clippy
+      - run: node --test tests/links.test.cjs
+      - run: cargo test
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo build --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tervia-connect-${{ runner.os }}
+          path: target/release/tervia-connect${{ runner.os == 'Windows' && '.exe' || '' }}
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          (Get-Content NOTICE) -replace 'YOUR_GITHUB_USERNAME/tervia-connect', $env:GITHUB_REPOSITORY | Set-Content NOTICE
+          choco install innosetup -y --no-progress
+          $ver = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVer=$ver" installer\tervia.iss
+          Compress-Archive -Path target\release\tervia-connect.exe,LICENSE,NOTICE -DestinationPath "dist\TerviaConnect-Portable-$ver.zip"
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tervia-connect-installer-and-portable
+          path: dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tervia-relay-${{ runner.os }}
+          path: target/release/tervia-relay${{ runner.os == 'Windows' && '.exe' || '' }}
