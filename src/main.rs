@@ -220,7 +220,10 @@ fn main() -> Res {
         };
         let id = &hex(&Sha256::digest(key.as_bytes()))[..32];
         let base = cloud.trim_end_matches('/');
-        println!("Open on any device: {base}/#{id}");
+        println!("Scan with your phone, or open: {base}/#{id}");
+        if let Ok(qr) = qrcode::QrCode::new(format!("{base}/#{id}")) {
+            println!("{}", qr.render::<qrcode::render::unicode::Dense1x2>().build());
+        }
         let url = format!("{}/ws/host/{id}?key={key}", base.replacen("http", "ws", 1));
         loop {
             if let Err(e) = cloud_session(&url, &host) {
