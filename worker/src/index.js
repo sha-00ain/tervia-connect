@@ -1,5 +1,8 @@
 // Tervia Connect cloud: joins one host and one viewer by forwarding WebSocket messages.
 import { DurableObject } from 'cloudflare:workers';
+import { Account } from './account.js';
+
+export { Account };
 
 export class Room extends DurableObject {
   fetch(request) {
@@ -35,6 +38,25 @@ export class Room extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/account' && request.method === 'POST') {
+      const cors = { headers: { 'Access-Control-Allow-Origin': '*' } };
+      const body = await request.text();
+      let data;
+      try { data = JSON.parse(body.length <= 50000 ? body : ''); } catch { return Response.json({ error: 'Bad request' }, cors); }
+      if (!/^[a-z0-9_.-]{3,40}$/.test(data?.user)) return Response.json({ error: 'Use 3 to 40 letters or digits' }, cors);
+      const own = env.ACCOUNT.get(env.ACCOUNT.idFromName(data.user));
+      if (data.action !== 'team') return Response.json(await own.handle(data), cors);
+      // Sign in with your own account first, then ask the team owner's account.
+      const me = await own.handle({ action: 'load', password: data.password });
+      if (me.error) return Response.json(me, cors);
+      if (!/^[a-z0-9_.-]{3,40}$/.test(data.owner)) return Response.json({ error: 'Enter the team owner' }, cors);
+      return Response.json(await env.ACCOUNT.get(env.ACCOUNT.idFromName(data.owner)).shared(data.user), cors);
+    }
+    if (url.pathname === '/online') {
+      const room = url.searchParams.get('room') ?? '';
+      const online = /^[0-9a-f]{32}$/.test(room) && await env.ROOM.get(env.ROOM.idFromName(room)).online();
+      return Response.json({ online }, { headers: { 'Access-Control-Allow-Origin': '*' } });
+    }
     if (url.pathname === '/ice') {
       const stun = { iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] };
       const room = url.searchParams.get('room') ?? '';

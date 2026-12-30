@@ -9,6 +9,7 @@ pub struct Encoder {
     events: IMFMediaEventGenerator,
     wants_input: u32,
     time: i64,
+    annex_b: bool,
 }
 
 unsafe fn media_type(subtype: GUID, width: u32, height: u32, bitrate: u32) -> Result<IMFMediaType> {
@@ -20,18 +21,25 @@ unsafe fn media_type(subtype: GUID, width: u32, height: u32, bitrate: u32) -> Re
     t.SetUINT32(&MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive.0 as u32)?;
     if bitrate > 0 {
         t.SetUINT32(&MF_MT_AVG_BITRATE, bitrate)?;
+    }
+    if subtype == MFVideoFormat_H264 {
         t.SetUINT32(&MF_MT_MPEG2_PROFILE, eAVEncH264VProfile_Base.0 as u32)?;
     }
     Ok(t)
 }
 
 impl Encoder {
-    pub fn new(width: u32, height: u32, bitrate: u32) -> Result<Self> {
+    pub fn new(width: u32, height: u32, bitrate: u32, codec: u8) -> Result<Self> {
+        let format = match codec {
+            2 => MFVideoFormat_HEVC,
+            3 => MFVideoFormat_AV1,
+            _ => MFVideoFormat_H264,
+        };
         unsafe {
             // Already-initialised COM is fine, so the result is not checked.
             let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
             MFStartup(MF_VERSION, MFSTARTUP_FULL)?;
-            let out = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: MFVideoFormat_H264 };
+            let out = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: format };
             let mut list: *mut Option<IMFActivate> = std::ptr::null_mut();
             let mut count = 0;
             MFTEnumEx(MFT_CATEGORY_VIDEO_ENCODER, MFT_ENUM_FLAG_HARDWARE | MFT_ENUM_FLAG_SORTANDFILTER, None, Some(&out), &mut list, &mut count)?;
@@ -48,12 +56,12 @@ impl Encoder {
             let attributes = mft.GetAttributes()?;
             attributes.SetUINT32(&MF_TRANSFORM_ASYNC_UNLOCK, 1)?;
             attributes.SetUINT32(&MF_LOW_LATENCY, 1)?;
-            mft.SetOutputType(0, &media_type(MFVideoFormat_H264, width, height, bitrate)?, 0)?;
+            mft.SetOutputType(0, &media_type(format, width, height, bitrate)?, 0)?;
             mft.SetInputType(0, &media_type(MFVideoFormat_NV12, width, height, 0)?, 0)?;
             mft.ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0)?;
             mft.ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0)?;
             let events = mft.cast()?;
-            Ok(Encoder { mft, events, wants_input: 0, time: 0 })
+            Ok(Encoder { mft, events, wants_input: 0, time: 0, annex_b: codec != 3 })
         }
     }
 
@@ -115,7 +123,7 @@ impl Encoder {
         let mut bytes = std::slice::from_raw_parts(p, len as usize).to_vec();
         buffer.Unlock()?;
         // Some encoders give SPS/PPS only in the media type, the browser needs them in-band.
-        if key && !bytes.windows(4).take(64).any(|w| w[..3] == [0, 0, 1] && w[3] & 0x1f == 7) {
+        if self.annex_b && key && !bytes.windows(4).take(64).any(|w| w[..3] == [0, 0, 1] && (w[3] & 0x1f == 7 || (w[3] >> 1) & 0x3f == 32)) {
             let t = self.mft.GetOutputCurrentType(0)?;
             let mut header = vec![0; t.GetBlobSize(&MF_MT_MPEG_SEQUENCE_HEADER).unwrap_or(0) as usize];
             if !header.is_empty() {

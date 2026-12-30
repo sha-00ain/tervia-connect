@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
 #[cfg(windows)]
 pub mod h264;
 
@@ -39,9 +41,59 @@ pub enum Msg {
     Download(String),
     Chat(String),
     H264,
+    Hevc,
+    Av1,
+    Fps(u8),
+    Height(u16),
+    Draw(f32, f32, bool),
+    ClearDrawing,
+    Print(String),
     Offer(String),
     Rtc(bool),
     Audio(bool),
+    Power(Power),
+    Browse(String),
+    MakeDir(String),
+    Delete(String),
+    Rename(String, String),
+    Run(String),
+    Processes,
+    Kill(u32),
+    SystemInfo,
+    Block(bool),
+    Black(bool),
+    Wake(String),
+    Voice(u32, String),
+}
+
+/// A path that stays inside the shared folder.
+pub fn inside(path: &str) -> bool {
+    !path.contains(['\\', ':']) && path.split('/').all(|p| !p.is_empty() && !p.starts_with('.') && !p.ends_with([' ', '.']))
+}
+
+/// The six digit time-based code of RFC 6238.
+pub fn totp(secret: &[u8], unix_seconds: u64) -> Option<String> {
+    use hmac::{Hmac, Mac};
+    let mut mac = Hmac::<sha1::Sha1>::new_from_slice(secret).ok()?;
+    mac.update(&(unix_seconds / 30).to_be_bytes());
+    let h = mac.finalize().into_bytes();
+    let at = usize::from(h[19] & 15);
+    let n = u32::from_be_bytes([h[at] & 127, h[at + 1], h[at + 2], h[at + 3]]);
+    Some(format!("{:06}", n % 1_000_000))
+}
+
+/// Base32 text that authenticator apps accept as a secret.
+pub fn base32(data: &[u8]) -> String {
+    let bits: Vec<u8> = data.iter().flat_map(|b| (0..8).rev().map(move |i| (b >> i) & 1)).collect();
+    bits.chunks(5).map(|c| b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[usize::from(c.iter().fold(0, |v, b| v * 2 + b) << (5 - c.len()))] as char).collect()
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Power {
+    Lock,
+    Sleep,
+    Restart,
+    Shutdown,
 }
 
 /// Smallest rectangle (x, y, width, height) holding every changed RGBA pixel.
@@ -84,16 +136,20 @@ pub fn parse(s: &str) -> Option<Msg> {
         let valid = ["general", "bug", "idea", "praise", "other"].contains(&cat) && (3..=2000).contains(&text.chars().count());
         return valid.then(|| Msg::Feedback(cat.into(), contact.into(), text.into()));
     }
-    if let Some(name) = s.strip_prefix("r ") {
-        let plain = !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\', ':']);
-        return plain.then(|| Msg::Download(name.into()));
-    }
-    if let Some(text) = s.strip_prefix("say ") {
-        let text: String = text.chars().filter(|c| !c.is_control()).take(500).collect();
-        return Some(Msg::Chat(text));
-    }
-    if let Some(sdp) = s.strip_prefix("o ") {
-        return (sdp.len() <= 20_000).then(|| Msg::Offer(sdp.into()));
+    if let Some((kind, rest)) = s.split_once(' ') {
+        let path = |p: &str| inside(p).then(|| p.to_string());
+        match kind {
+            "r" => return path(rest).map(Msg::Download),
+            "l" => return path(rest).map(Msg::Browse),
+            "md" => return path(rest).map(Msg::MakeDir),
+            "rm" => return path(rest).map(Msg::Delete),
+            "mv" => return rest.split_once('\n').and_then(|(a, b)| Some(Msg::Rename(path(a)?, path(b)?))),
+            "print" => return path(rest).map(Msg::Print),
+            "wake" => return magic_packet(rest).map(|_| Msg::Wake(rest.into())),
+            "vc" => return rest.split_once(' ').and_then(|(r, d)| Some(Msg::Voice(r.parse().ok().filter(|r| (8000..=96_000).contains(r))?, (d.len() <= 40_000).then(|| d.into())?))),
+            "sh" => return (rest.len() <= 2000).then(|| Msg::Run(rest.into())),
+            _ => {}
+        }
     }
     let mut p = s.split(' ');
     let msg = match p.next()? {
@@ -102,9 +158,30 @@ pub fn parse(s: &str) -> Option<Msg> {
         "fe" => Msg::FileEnd,
         "p" => Msg::Pair,
         "h264" => Msg::H264,
+        "hevc" => Msg::Hevc,
+        "av1" => Msg::Av1,
+        "clear" => Msg::ClearDrawing,
+        "res" => Msg::Height(p.next()?.parse().ok().filter(|h| [0, 720, 1080].contains(h))?),
+        "fps" => Msg::Fps(p.next()?.parse::<u8>().ok()?.clamp(5, 60)),
+        "draw" => {
+            let unit = |v: Option<&str>| v?.parse::<f32>().ok().filter(|n| (0.0..=1.0).contains(n));
+            Msg::Draw(unit(p.next())?, unit(p.next())?, p.next()? == "1")
+        }
         "au" => Msg::Audio(p.next()? == "on"),
+        "pw" => Msg::Power(match p.next()? {
+            "lock" => Power::Lock,
+            "sleep" => Power::Sleep,
+            "restart" => Power::Restart,
+            "shutdown" => Power::Shutdown,
+            _ => return None,
+        }),
         "rtc" => Msg::Rtc(p.next()? == "on"),
         "l" => Msg::List,
+        "ps" => Msg::Processes,
+        "sys" => Msg::SystemInfo,
+        "kill" => Msg::Kill(p.next()?.parse().ok().filter(|p| *p > 4)?),
+        "block" => Msg::Block(p.next()? == "on"),
+        "black" => Msg::Black(p.next()? == "on"),
         "q" => Msg::Quality(p.next()?.parse::<u8>().ok()?.clamp(30, 90)),
         "s" => Msg::Screen(p.next()?.parse().ok()?),
         "m" => {
@@ -123,26 +200,80 @@ pub fn parse(s: &str) -> Option<Msg> {
     Some(msg)
 }
 
-/// One-time code check that locks after five wrong attempts.
+/// Salted hash stored for the unattended password.
+pub fn password_hash(salt: &str, password: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(format!("{salt}:{password}")).iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// Accepts the one-time code or the unattended password. Five wrong attempts lock for 15 minutes.
 pub struct Gate {
     code: String,
+    password: Option<(String, String)>,
+    pub second: Option<Vec<u8>>,
+    pub viewer: Option<(String, String)>,
+    pub operator: Option<(String, String)>,
+    /// Role of the last accepted login: 0 full, 1 view only, 2 operator.
+    pub role: u8,
     fails: u32,
+    until: Option<Instant>,
 }
 
 impl Gate {
-    pub fn new(code: String) -> Self {
-        Gate { code, fails: 0 }
+    pub fn new(code: String, password: Option<(String, String)>) -> Self {
+        Gate { code, password, second: None, viewer: None, operator: None, role: 0, fails: 0, until: None }
     }
     pub fn check(&mut self, attempt: &str) -> bool {
-        if self.fails >= 5 {
+        self.check_at(attempt, Instant::now())
+    }
+    fn check_at(&mut self, attempt: &str, now: Instant) -> bool {
+        if self.until.is_some_and(|t| now < t) {
             return false;
         }
-        let ok = attempt == self.code;
-        if !ok {
-            self.fails += 1;
+        let ok = attempt == self.code || {
+            // With two-factor on, the password is followed by a space and the current code.
+            let (secret_part, factor_ok) = match &self.second {
+                None => (attempt, true),
+                Some(key) => {
+                    let (pass, given) = attempt.rsplit_once(' ').unwrap_or((attempt, ""));
+                    let time = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                    (pass, [time.saturating_sub(30), time, time + 30].iter().any(|t| totp(key, *t).as_deref() == Some(given)))
+                }
+            };
+            factor_ok && self.password.as_ref().is_some_and(|(salt, hash)| password_hash(salt, secret_part) == *hash)
+        };
+        let matches = |p: &Option<(String, String)>| p.as_ref().is_some_and(|(salt, hash)| password_hash(salt, attempt) == *hash);
+        self.role = if ok { 0 } else if matches(&self.viewer) { 1 } else if matches(&self.operator) { 2 } else { 0 };
+        let ok = ok || self.role != 0;
+        self.fails = if ok { 0 } else { self.fails + 1 };
+        if self.fails >= 5 {
+            self.fails = 0;
+            self.until = Some(now + Duration::from_secs(900));
         }
         ok
     }
+}
+
+/// Wake-on-LAN packet for an address such as AA:BB:CC:DD:EE:FF.
+pub fn magic_packet(mac: &str) -> Option<Vec<u8>> {
+    let bytes: Vec<u8> = mac.split([':', '-']).map(|p| u8::from_str_radix(p, 16).ok().filter(|_| p.len() == 2)).collect::<Option<_>>()?;
+    (bytes.len() == 6).then(|| [vec![0xff; 6], bytes.repeat(16)].concat())
+}
+
+/// Shrinks an RGBA picture to the given height, keeping even dimensions.
+pub fn shrink(rgba: &[u8], width: usize, height: usize, target: usize) -> Option<(Vec<u8>, usize, usize)> {
+    if target == 0 || height <= target {
+        return None;
+    }
+    let (w, h) = ((width * target / height) & !1, target & !1);
+    let mut out = Vec::with_capacity(w * h * 4);
+    for y in 0..h {
+        for x in 0..w {
+            let at = (y * height / h * width + x * width / w) * 4;
+            out.extend_from_slice(&rgba[at..at + 4]);
+        }
+    }
+    Some((out, w, h))
 }
 
 #[cfg(test)]
@@ -189,12 +320,27 @@ mod tests {
         assert_eq!(to_nv12(&[255; 16], 8, 2, 2), [235, 235, 235, 235, 128, 128]);
     }
     #[test]
+    fn totp_matches_rfc_and_paths_stay_inside() {
+        assert_eq!(totp(b"12345678901234567890", 59).as_deref(), Some("287082"));
+        assert_eq!(base32(b"foobar"), "MZXW6YTBOI");
+        assert!(inside("a/b c.txt"));
+        assert!(!inside("../x") && !inside("a//b") && !inside("/etc") && !inside("C:x"));
+    }
+    #[test]
     fn gate_locks() {
-        let mut g = Gate::new("123".into());
+        let mut g = Gate::new("123".into(), Some(("s".into(), password_hash("s", "long password"))));
         assert!(g.check("123"));
         for _ in 0..5 {
             assert!(!g.check("0"));
         }
         assert!(!g.check("123"));
+        let later = Instant::now() + Duration::from_secs(901);
+        assert!(g.check_at("long password", later));
+    }
+    #[test]
+    fn wake_packet() {
+        assert_eq!(magic_packet("aa:bb:cc:dd:ee:ff").map(|p| p.len()), Some(102));
+        assert_eq!(magic_packet("aa:bb"), None);
     }
 }
+

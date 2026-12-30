@@ -1,3 +1,5 @@
 target/
 worker/public/
 worker/.wrangler/
+android/.gradle/
+android/**/build/

@@ -12,10 +12,11 @@ fn icon(rgb: [u8; 3]) -> Result<Icon, tray_icon::BadIcon> {
 /// Runs the message loop. `viewers` gives the count, `set_locked` locks or unlocks.
 pub fn run(viewers: impl Fn() -> usize, set_locked: impl Fn(bool)) -> Result<(), Box<dyn std::error::Error>> {
     let menu = Menu::new();
+    let show = MenuItem::new("Open Tervia Connect", true, None);
     let lock = MenuItem::new("Disconnect all and lock (Ctrl+Alt+K)", true, None);
     let unlock = MenuItem::new("Unlock", true, None);
     let quit = MenuItem::new("Quit Tervia Connect", true, None);
-    menu.append_items(&[&lock, &unlock, &quit])?;
+    menu.append_items(&[&show, &lock, &unlock, &quit])?;
     let tray = TrayIconBuilder::new().with_menu(Box::new(menu)).with_icon(icon([15, 118, 110])?).build()?;
     let hotkeys = GlobalHotKeyManager::new()?;
     if let Err(e) = hotkeys.register(HotKey::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyK)) {
@@ -29,7 +30,9 @@ pub fn run(viewers: impl Fn() -> usize, set_locked: impl Fn(bool)) -> Result<(),
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);
             while let Ok(e) = MenuEvent::receiver().try_recv() {
-                if e.id == *lock.id() {
+                if e.id == *show.id() {
+                    crate::gui::show();
+                } else if e.id == *lock.id() {
                     set_locked(true);
                 } else if e.id == *unlock.id() {
                     set_locked(false);

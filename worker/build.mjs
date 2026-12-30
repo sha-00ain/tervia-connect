@@ -7,4 +7,4 @@ mkdirSync(new URL('worker/public', root), { recursive: true });
 writeFileSync(new URL('worker/public/index.html', root), read('src/viewer.html')
   .replaceAll('{{VERSION}}', version)
   .replaceAll('{{REPO}}', process.env.GITHUB_REPOSITORY || 'YOUR_GITHUB_USERNAME/tervia-connect'));
-for (const f of ['links.js', 'logo.png']) copyFileSync(new URL('src/' + f, root), new URL('worker/public/' + f, root));
+for (const f of ['links.js', 'logo.png', 'manifest.json']) copyFileSync(new URL('src/' + f, root), new URL('worker/public/' + f, root));

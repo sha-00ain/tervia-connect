@@ -1,0 +1,67 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tervia Connect</title>
+<style>:root{color-scheme:light dark;--a:#1580f0;--bg:#f4f6fa;--card:#fff;--line:#dde2ea;--dim:#667085}
+@media(prefers-color-scheme:dark){:root{--bg:#0d111a;--card:#161c28;--line:#283042;--dim:#98a2b8}}
+body{margin:0;font:14px system-ui;background:var(--bg);text-align:center}header{display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}header b{margin-right:auto;font-size:16px}
+section{margin:14px;padding:18px;background:var(--card);border:1px solid var(--line);border-radius:16px}h2{font-size:15px;margin:0 0 8px}
+button,input{font:inherit;min-height:38px;border-radius:10px;border:1px solid var(--line);padding:0 12px}.p{background:var(--a);color:#fff;border-color:var(--a)}
+#code{font-size:32px;letter-spacing:5px;font-weight:700}#link{color:var(--dim);word-break:break-all}svg{width:170px;height:170px}input{width:90%;margin-bottom:8px}
+dialog{border:1px solid var(--line);border-radius:16px;max-width:330px;text-align:center}dialog img{width:130px;background:#fff;border-radius:12px}small{display:block;color:var(--dim);margin-top:8px}</style>
+<p id="update" hidden><a href="https://github.com/{{REPO}}/releases/latest" target="_blank">A new version is available</a></p>
+<header><b>Tervia Connect</b><button class="p" data-link="support_url">♥ Support</button><button id="menu" aria-label="About">☰</button></header>
+<section><h2>Allow access to this computer</h2>{{QR}}<div id="code">{{CODE}}</div><p id="link">{{LINK}}</p><button id="copy">Copy link and code</button></section>
+<section><h2>Connect to another device</h2><input id="to" aria-label="Link of the other device" placeholder="https://…"><input id="name" aria-label="Device name" placeholder="Name, or Group/Name"><button class="p" id="go">Connect</button> <button id="keep">Save</button><div id="saved"></div></section>
+<section><h2>Sync saved devices</h2><input id="un" aria-label="Account name" placeholder="Account name"><input id="pass" type="password" aria-label="Account password" placeholder="Password (8 or more)"><button id="push">Upload</button> <button id="pull">Download</button> <button id="reg">Create account</button><p id="msg" role="status"></p></section>
+<dialog id="welcome"><h3>Welcome!</h3><h4>Thank You for Choosing Our App</h4><p>We're delighted to have you here! We hope you enjoy using the app and find it helpful. Your experience matters to us, and we'd love to hear your thoughts after you've had a chance to explore it.</p>
+<img src="/logo.png" alt="Aethryon Labs logo"><small>DEVELOPED BY</small>Aethryon Labs<small>DEVELOPER</small>Md. Shakil Hossain<p>Version {{VERSION}}</p><form method="dialog"><button class="p">Get Started</button></form></dialog>
+<dialog id="about"><img src="/logo.png" alt="Aethryon Labs logo"><small>DEVELOPED BY</small>Aethryon Labs<small>DEVELOPER</small>Md. Shakil Hossain<small>APPLICATION VERSION</small>{{VERSION}}
+<p><button data-link="get_in_touch_url">Get In Touch</button> <button data-link="support_url">Support</button></p><p><a href="https://github.com/{{REPO}}" target="_blank">Source code</a> · AGPL-3.0</p><form method="dialog"><button>Close</button></form></dialog>
+<script src="/links.js">async function sync(action) {
+  // The account lives on the same Worker as this computer's link.
+  const base = document.getElementById('link').textContent;
+  try {
+    const j = await (await fetch(new URL('/account', base), { method: 'POST', body: JSON.stringify({ user: un.value.trim().toLowerCase(), action, password: pass.value, devices: list() }) })).json();
+    if (j.error) return msg.textContent = j.error;
+    if (action === 'load') {
+      const all = new Map([...list(), ...j.devices].map(d => [d.url, d]));
+      localStorage.setItem('devices', JSON.stringify([...all.values()])); draw();
+    }
+    msg.textContent = 'Done';
+  } catch { msg.textContent = 'Accounts need the cloud address'; }
+}
+push.onclick = () => sync('save');
+pull.onclick = () => sync('load');
+reg.onclick = () => sync('register');
+fetch('https://api.github.com/repos/{{REPO}}/releases/latest').then(r => r.json()).then(j => {
+  const n = s => s.replace(/^v/, '').split('.').reduce((a, p) => a * 1000 + Number(p), 0);
+  update.hidden = !(j.tag_name && n(j.tag_name) > n('{{VERSION}}'));
+}).catch(() => {});
+</script><script>
+Links.refresh(localStorage);
+for (const b of document.querySelectorAll('[data-link]')) b.onclick = () => open(Links.current(localStorage)[b.dataset.link]);
+if (!localStorage.getItem('welcomed')) welcome.showModal();
+welcome.onclose = () => localStorage.setItem('welcomed', '1');
+menu.onclick = () => about.showModal();
+copy.onclick = () => navigator.clipboard.writeText(document.getElementById('link').textContent + '\nCode: ' + document.getElementById('code').textContent).then(() => copy.textContent = 'Copied');
+to.value = localStorage.getItem('last') || '';
+const list = () => JSON.parse(localStorage.getItem('devices') || '[]');
+function draw() {
+  saved.replaceChildren(...list().sort((a, b) => a.name.localeCompare(b.name)).map(d => {
+    const row = document.createElement('p'), open_ = document.createElement('button'), del = document.createElement('button');
+    open_.textContent = d.name; open_.onclick = () => { location.href = d.url; };
+    del.textContent = '✕'; del.setAttribute('aria-label', 'Remove ' + d.name);
+    del.onclick = () => { localStorage.setItem('devices', JSON.stringify(list().filter(x => x.url !== d.url))); draw(); };
+    try {
+      const u = new URL(d.url);
+      fetch(u.origin + '/online?room=' + u.hash.slice(1)).then(r => r.json()).then(j => { open_.textContent = (j.online ? '🟢 ' : '⚪ ') + d.name; }).catch(() => {});
+    } catch {}
+    row.append(open_, ' ', del); return row;
+  }));
+}
+keep.onclick = () => {
+  const url = to.value.trim(); if (!url.startsWith('https://')) return to.focus();
+  const name = document.getElementById('name').value.trim() || new URL(url).host;
+  localStorage.setItem('devices', JSON.stringify([...list().filter(d => d.url !== url), { name, url }])); draw();
+};
+draw();
+go.onclick = () => { const u = to.value.trim(); if (!u.startsWith('https://')) return to.focus(); localStorage.setItem('last', u); location.href = u; };
+</script>

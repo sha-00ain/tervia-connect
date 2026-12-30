@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tervia Connect</title>
+<title>Tervia Connect</title><link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/logo.png"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 :root{color-scheme:light dark;--a:#1580f0;--bg:#f4f6fa;--card:#fff;--line:#dde2ea;--text:#141c2e;--dim:#667085}
 @media(prefers-color-scheme:dark){:root{--bg:#0d111a;--card:#161c28;--line:#283042;--text:#e8ecf4;--dim:#98a2b8}}
@@ -12,7 +12,7 @@ button,.file{cursor:pointer;white-space:nowrap}button:hover,.file:hover{border-c
 .sup,.primary{background:var(--a);border-color:var(--a);color:#fff;font-weight:600}.sup{border-radius:20px}
 main{flex:1;min-height:0;overflow:auto;display:flex}
 #f{margin:auto;width:min(360px,92%);padding:28px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 40px #0002;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;text-align:center}
-#f h1{margin:0;font-size:22px}#f p{margin:0;color:var(--dim)}#c{width:100%;font-size:24px;letter-spacing:4px;text-align:center;min-height:54px}input[type=checkbox]{min-height:0;width:18px;height:18px;vertical-align:middle;accent-color:var(--a)}
+#f h1{margin:0;font-size:22px}#f p{margin:0;color:var(--dim)}#c{width:100%;font-size:24px;letter-spacing:2px;text-align:center;min-height:54px}input[type=checkbox]{min-height:0;width:18px;height:18px;vertical-align:middle;accent-color:var(--a)}
 canvas{margin:auto;max-width:100%;max-height:100%;touch-action:none;background:#000}
 #bar{background:var(--card);border-top:1px solid var(--line);padding:8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:2px}#more{margin-top:8px;max-height:30dvh;overflow:auto}
@@ -22,15 +22,15 @@ dialog img{width:140px;background:#fff;border-radius:14px}small{display:block;co
 </style>
 <header><b>Tervia Connect</b><span id="badge" role="status"></span><button class="sup" data-link="support_url">♥ Support</button><button id="menu" aria-label="Menu">☰</button></header>
 <main><form id="f"><h1>Connect to your computer</h1><p>Enter the code shown on the host.</p>
-<input id="c" inputmode="numeric" autocomplete="one-time-code" aria-label="One-time code" placeholder="00000000"><label><input id="trust" type="checkbox"> Trust this device</label>
-<button class="primary">Connect</button><p id="e" role="status"></p></form><canvas id="v" hidden></canvas></main>
+<input id="c" autocomplete="one-time-code" autocapitalize="off" aria-label="Code or password" placeholder="Code or password"><label><input id="trust" type="checkbox"> Trust this device</label>
+<button class="primary">Connect</button><p id="e" role="status"></p><details id="acct"><summary>My devices</summary><input id="un" aria-label="Account name" placeholder="Account name" autocomplete="username"><input id="up2" type="password" aria-label="Account password" placeholder="Password" autocomplete="current-password"><button type="button" id="signin">Sign in</button> <button type="button" id="signup">Create account</button><input id="owner" aria-label="Team owner" placeholder="Team owner (optional)"><button type="button" id="team">Team devices</button><input id="mates" aria-label="Team members" placeholder="My members: name, name"><button type="button" id="savem">Save members</button><p id="mine" role="status"></p></details></form><canvas id="v" hidden></canvas></main>
 <div id="bar" hidden><div class="row"><select id="sc" aria-label="Screen"></select><select id="q" aria-label="Quality"><option value="45">Data saver</option><option value="70" selected>Balanced</option><option value="90">Sharp</option></select>
 <button id="keys">Keyboard</button><input id="kb" aria-label="Type on host" placeholder="Type here" autocapitalize="off" autocomplete="off" style="width:100px" hidden><button id="snd">Sound on</button><button id="full">Fullscreen</button>
 <button id="tools" aria-expanded="false">More</button><button id="off">Disconnect</button><span id="st"></span><span id="note" role="status"></span></div>
 <div id="more" class="row" hidden><select id="keyset" aria-label="Send shortcut"><option value="">Shortcuts</option><option>Alt+Tab</option><option>Meta</option><option>Meta+d</option><option>Control+c</option><option>Control+v</option><option>Control+Shift+Escape</option></select>
 <textarea id="t" rows="1" aria-label="Clipboard text" placeholder="Clipboard text"></textarea><button id="put">Send to host</button><button id="get">Get from host</button>
-<label class="file">Send file<input id="up" type="file"></label><button id="ls">Host files</button><select id="dl" aria-label="Download file" hidden></select>
-<button id="shot">Screenshot</button><button id="rec">Record</button><button id="zoom">Actual size</button><input id="chat" aria-label="Chat message" placeholder="Chat, then Enter"></div></div>
+<label class="file">Send file<input id="up" type="file"></label><button id="ls">Host files</button><select id="dl" aria-label="Shared files" hidden></select><button id="dlb">Download</button><button id="mkd">New folder</button><button id="ren">Rename</button><button id="del">Delete</button><button id="pause">Pause upload</button><button id="blk">Block host input</button><button id="term">Terminal</button><button id="blank">Black screen</button><button id="wake">Wake a PC</button><button id="mic">Talk</button><select id="rate" aria-label="Frame rate"><option value="60">60 FPS</option><option value="30">30 FPS</option><option value="15">15 FPS</option></select><select id="res" aria-label="Resolution"><option value="0">Full size</option><option value="1080">1080p</option><option value="720">720p</option></select><button id="prh">Print here</button><button id="pen">Draw</button><button id="wipe">Clear drawing</button><button id="prn">Print on host</button><button id="lang">বাংলা</button>
+<select id="pw" aria-label="Power"><option value="">Power</option><option value="lock">Lock</option><option value="sleep">Sleep</option><option value="restart">Restart</option><option value="shutdown">Shut down</option></select><button id="shot">Screenshot</button><button id="rec">Record</button><button id="zoom">Actual size</button><input id="chat" aria-label="Chat message" placeholder="Chat, then Enter"></div></div>
 <dialog id="welcome"><h2>Welcome!</h2><h3>Thank You for Choosing Our App</h3>
 <p>We're delighted to have you here! We hope you enjoy using the app and find it helpful. Your experience matters to us, and we'd love to hear your thoughts after you've had a chance to explore it.</p>
 <img src="/logo.png" alt="Aethryon Labs logo"><small>DEVELOPED BY</small><div>Aethryon Labs</div><small>DEVELOPER</small><div>Md. Shakil Hossain</div><p>Version {{VERSION}}</p>
@@ -41,17 +41,20 @@ dialog img{width:140px;background:#fff;border-radius:14px}small{display:block;co
 <dialog id="fb" aria-label="Feedback"><h3>Feedback</h3><select id="cat" aria-label="Category"><option>general</option><option>bug</option><option>idea</option><option>praise</option><option>other</option></select>
 <p><textarea id="msg" rows="5" maxlength="2000" aria-label="Message" placeholder="3–2000 characters"></textarea><br><input id="who" aria-label="Contact" placeholder="Contact (optional)"></p>
 <p id="fbs" role="status"></p><button id="fbsend" class="sup">Send</button><form method="dialog"><button>Close</button></form></dialog>
+<dialog id="tm" aria-label="Terminal" style="max-width:96vw;width:640px"><input id="cmd" aria-label="Command" placeholder="Command, then Enter" style="width:100%"><p><button id="psb">Processes</button> <button id="sysb">System info</button> <button id="killb">End process</button></p><pre id="out" style="text-align:left;max-height:50vh;overflow:auto"></pre><form method="dialog"><button>Close</button></form></dialog>
 <script src="/links.js"></script>
 <script>
 let ws, frames = 0, bytes = 0, incoming = null;
 let decoder = null, size = '', stamp = 0;
-function video(W, H, key, data) {
-  if (!decoder || decoder.state === 'closed' || size !== W + 'x' + H) {
+const codecs = { 1: 'avc1.420034', 2: 'hev1.1.6.L153.B0', 3: 'av01.0.12M.08' };
+function video(W, H, flags, data) {
+  const key = flags & 1, kind = flags >> 1;
+  if (!decoder || decoder.state === 'closed' || size !== W + 'x' + H + kind) {
     if (!key) return;
     if (decoder && decoder.state !== 'closed') decoder.close();
-    size = W + 'x' + H; v.width = W; v.height = H;
+    size = W + 'x' + H + kind; v.width = W; v.height = H;
     decoder = new VideoDecoder({ output: fr => { v.getContext('2d').drawImage(fr, 0, 0); fr.close(); }, error: err => { note.textContent = 'Video error: ' + err.message; ws.close(); } });
-    decoder.configure({ codec: 'avc1.420034', optimizeForLatency: true });
+    decoder.configure({ codec: codecs[kind], optimizeForLatency: true });
   }
   decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: stamp += 16666, data }));
 }
@@ -136,7 +139,14 @@ function hello() {
   badge.textContent = direct() ? 'Direct' : 'Relayed';
   const code = c.value.trim(); if (code && trust.checked) send('p');
   send('q ' + q.value); if (rtcOn) send('rtc on');
-  const go = ok => { if (ok) send('h264'); send('n'); };
+  send('fps ' + rate.value); send('res ' + res.value);
+  const go = async ok => {
+    if (ok) send('h264');
+    // A newer codec replaces H.264 only when this browser says it can decode it.
+    for (const [kind, name] of [[2, 'hevc'], [3, 'av1']])
+      if (ok && (await VideoDecoder.isConfigSupported({ codec: codecs[kind], hardwareAcceleration: 'prefer-hardware' }).catch(() => ({}))).supported) { send(name); break; }
+    send('n');
+  };
   window.VideoDecoder ? VideoDecoder.isConfigSupported({ codec: 'avc1.420034' }).then(r => go(r.supported), () => go(false)) : go(false);
 }
 function lost() {
@@ -160,8 +170,18 @@ f.onsubmit = ev => {
   ws.onmessage = async m => {
     const d = m.data;
     if (typeof d === 'string' && d.startsWith('a ')) return pc.setRemoteDescription({ type: 'answer', sdp: d.slice(2) });
+    if (d === 'N') { const old = pc; pc = null; channel = null; if (old) old.close(); return hello(); }
     if (d === 'denied') { live = false; ws.onclose = null; setTimeout(() => { lost(); e.textContent = 'Wrong code, or the host is locked.'; }); if (!c.value.trim()) store.setItem('device' + location.hash, ''); return; }
     if (typeof d !== 'string' && incoming !== null) {
+      if (printHere) {
+        printHere = false;
+        const type = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', txt: 'text/plain' }[incoming.split('.').pop().toLowerCase()];
+        if (type) {
+          const frame = document.createElement('iframe'); frame.style.cssText = 'position:fixed;width:0;height:0;border:0';
+          frame.onload = () => frame.contentWindow.print(); frame.src = URL.createObjectURL(new Blob([d], { type })); document.body.append(frame);
+        } else note.textContent = 'Only PDF, image and text files can be printed here';
+        incoming = null; return;
+      }
       const a = document.createElement('a'); a.href = URL.createObjectURL(d); a.download = incoming; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000); incoming = null; return;
     }
@@ -169,7 +189,8 @@ f.onsubmit = ev => {
     if (typeof d === 'string') {
       if (d.startsWith('p ')) store.setItem('device' + location.hash, d.slice(2));
       else if (d.startsWith('F ')) incoming = d.slice(2);
-      else if (d.startsWith('L ')) { const names = d.slice(2).split('\n').filter(Boolean); dl.replaceChildren(new Option(names.length ? 'Choose a file' : 'TerviaShare is empty', ''), ...names.map(n => new Option(n, n))); dl.hidden = false; }
+      else if (d.startsWith('L ')) { const [dir, ...names] = d.slice(2).split('\n'); cwd = dir; const up_ = dir ? [new Option('⬑ Up', '..')] : []; dl.replaceChildren(new Option(names.filter(Boolean).length ? '/' + dir : '/' + dir + ' (empty)', ''), ...up_, ...names.filter(Boolean).map(n => new Option(n, n))); dl.hidden = false; }
+      else if (d.startsWith('O ')) out.textContent = d.slice(2);
       else if (d.startsWith('C ')) note.textContent = 'Host: ' + d.slice(2);
       else if (d.startsWith('M ')) sc.replaceChildren(...Array.from({length: +d.slice(2)}, (_, i) => new Option('Screen ' + (i + 1), i)));
       else if (d.startsWith('c ')) t.value = d.slice(2);
@@ -182,7 +203,7 @@ f.onsubmit = ev => {
     const W = h.getUint16(0), H = h.getUint16(2);
     if (h.getUint16(4) === 65534) return play(W, H, new Int16Array(await d.slice(8).arrayBuffer()));
     while (decoder && decoder.state === 'configured' && decoder.decodeQueueSize > 2) await new Promise(r => setTimeout(r, 5));
-    if (h.getUint16(4) === 65535) video(W, H, h.getUint16(6) === 1, await d.slice(8).arrayBuffer());
+    if (h.getUint16(4) === 65535) video(W, H, h.getUint16(6), await d.slice(8).arrayBuffer());
     else {
       const img = await createImageBitmap(d.slice(8, d.size, 'image/jpeg'));
       if (v.width !== W || v.height !== H) { v.width = W; v.height = H; }
@@ -195,14 +216,96 @@ f.onsubmit = ev => {
 setInterval(() => { st.textContent = `${frames} FPS · ${Math.round(bytes / 1024)} KB/s`; frames = bytes = 0; }, 1000);
 sc.onchange = () => { send('s ' + sc.value); sc.blur(); };
 q.onchange = () => { send('q ' + q.value); q.blur(); };
-ls.onclick = () => send('l');
-dl.onchange = () => { if (dl.value) send('r ' + dl.value); dl.value = ''; dl.blur(); };
+let cwd = '', paused = false;
+const list = () => send(cwd ? 'l ' + cwd.slice(0, -1) : 'l');
+ls.onclick = list;
+const chosen = () => dl.value && dl.value !== '..' ? cwd + dl.value.replace(/\/$/, '') : '';
+dl.onchange = () => {
+  if (dl.value === '..') cwd = cwd.split('/').slice(0, -2).map(p => p + '/').join('');
+  else if (dl.value.endsWith('/')) cwd += dl.value;
+  else return;
+  list();
+};
+dlb.onclick = () => { if (chosen() && !dl.value.endsWith('/')) send('r ' + chosen()); };
+mkd.onclick = () => { const n = prompt('Folder name'); if (n) { send('md ' + cwd + n); list(); } };
+ren.onclick = () => { const from = chosen(), n = from && prompt('New name', dl.value.replace(/\/$/, '')); if (n) { send('mv ' + from + '\n' + cwd + n); list(); } };
+del.onclick = () => { if (chosen() && confirm('Delete ' + chosen() + '?')) { send('rm ' + chosen()); list(); } };
+pause.onclick = () => { paused = !paused; pause.textContent = paused ? 'Resume upload' : 'Pause upload'; };
+let blocked = false;
+blk.onclick = () => { blocked = !blocked; send('block ' + (blocked ? 'on' : 'off')); blk.textContent = blocked ? 'Unblock host input' : 'Block host input'; };
+term.onclick = () => tm.showModal();
+cmd.onkeydown = ev => { if (ev.key === 'Enter' && cmd.value) { out.textContent = 'Running…'; send('sh ' + cmd.value); } };
+psb.onclick = () => send('ps');
+let dark = false, talking = null;
+blank.onclick = () => { dark = !dark; send('black ' + (dark ? 'on' : 'off')); blank.textContent = dark ? 'Show screen' : 'Black screen'; };
+wake.onclick = () => { const mac = prompt('MAC address on the host’s network (AA:BB:CC:DD:EE:FF)'); if (mac) send('wake ' + mac.trim()); };
+const hush = () => { if (!talking) return; talking.stream.getTracks().forEach(t => t.stop()); talking.ctx.close(); talking = null; mic.textContent = 'Talk'; };
+mic.onclick = async () => {
+  if (talking) return hush();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const ctx = new AudioContext(), node = ctx.createScriptProcessor(4096, 1, 1);
+    node.onaudioprocess = ev => {
+      if (v.hidden) return hush();
+      const pcm = Int16Array.from(ev.inputBuffer.getChannelData(0), s => Math.max(-1, Math.min(1, s)) * 32767);
+      send('vc ' + Math.round(ctx.sampleRate) + ' ' + btoa(String.fromCharCode(...new Uint8Array(pcm.buffer))));
+    };
+    ctx.createMediaStreamSource(stream).connect(node); node.connect(ctx.destination);
+    talking = { stream, ctx }; mic.textContent = 'Stop talking';
+  } catch { note.textContent = 'Microphone not available'; }
+};
+const bn = { 'Connect to your computer': 'আপনার কম্পিউটারে যুক্ত হোন', 'Enter the code shown on the host.': 'হোস্টে দেখানো কোডটি লিখুন।', 'Connect': 'যুক্ত হোন', 'Disconnect': 'বিচ্ছিন্ন করুন', 'Keyboard': 'কীবোর্ড', 'Fullscreen': 'পূর্ণ পর্দা', 'More': 'আরও', 'Send to host': 'হোস্টে পাঠান', 'Get from host': 'হোস্ট থেকে আনুন', 'Host files': 'হোস্টের ফাইল', 'Download': 'ডাউনলোড', 'New folder': 'নতুন ফোল্ডার', 'Rename': 'নাম বদলান', 'Delete': 'মুছুন', 'Screenshot': 'স্ক্রিনশট', 'Record': 'রেকর্ড', 'Terminal': 'টার্মিনাল', 'Close': 'বন্ধ করুন' };
+function translate(on) {
+  for (const el of document.querySelectorAll('h1, #f p, button')) {
+    el.dataset.en ??= el.textContent;
+    if (bn[el.dataset.en]) el.textContent = on ? bn[el.dataset.en] : el.dataset.en;
+  }
+  lang.textContent = on ? 'English' : 'বাংলা';
+}
+let bangla = store.getItem('lang') === 'bn'; translate(bangla);
+lang.onclick = () => { bangla = !bangla; try { store.setItem('lang', bangla ? 'bn' : 'en'); } catch {} translate(bangla); };
+let drawing = false;
+rate.onchange = () => { send('fps ' + rate.value); rate.blur(); };
+pen.onclick = () => { drawing = !drawing; pen.textContent = drawing ? 'Stop drawing' : 'Draw'; };
+wipe.onclick = () => send('clear');
+prn.onclick = () => { if (chosen()) send('print ' + chosen()); else note.textContent = 'Choose a host file first'; };
+const ink = (ev, joined) => {
+  if (!drawing) return;
+  ev.stopImmediatePropagation();
+  if (joined && !ev.buttons) return;
+  const r = v.getBoundingClientRect(), k = n => Math.min(1, Math.max(0, n));
+  send(`draw ${k((ev.clientX - r.left) / r.width)} ${k((ev.clientY - r.top) / r.height)} ${joined ? 1 : 0}`);
+};
+// Capture on the parent, so drawing never also clicks on the host.
+const stage = v.parentElement;
+stage.addEventListener('pointerdown', ev => ev.target === v && ink(ev, false), true);
+stage.addEventListener('pointermove', ev => ev.target === v && ink(ev, true), true);
+stage.addEventListener('pointerup', ev => { if (drawing) ev.stopImmediatePropagation(); }, true);
+let printHere = false;
+res.onchange = () => { send('res ' + res.value); res.blur(); };
+prh.onclick = () => { if (chosen()) { printHere = true; send('r ' + chosen()); } else note.textContent = 'Choose a host file first'; };
+const account = async action => {
+  const user = un.value.trim().toLowerCase(); if (!user) return mine.textContent = 'Enter an account name';
+  try {
+    const j = await (await fetch('/account', { method: 'POST', body: JSON.stringify({ user, action, password: up2.value, owner: owner.value.trim().toLowerCase(), members: mates.value.toLowerCase().split(',').map(m => m.trim()).filter(Boolean) }) })).json();
+    if (j.error) return mine.textContent = j.error;
+    if (j.members && action === 'load') mates.value = j.members.join(', ');
+    mine.replaceChildren(...(j.devices.length ? j.devices.map(d => { const a = document.createElement('a'); a.href = d.url; a.textContent = d.name; a.style.display = 'block'; a.onclick = () => setTimeout(() => location.reload()); return a; }) : [new Text('No devices saved yet. Save them in the desktop app.')]));
+  } catch { mine.textContent = 'Accounts need the cloud address'; }
+};
+signin.onclick = () => account('load');
+signup.onclick = () => account('register');
+team.onclick = () => account('team');
+savem.onclick = () => account('members');
+sysb.onclick = () => send('sys');
+killb.onclick = () => { const id = prompt('Process ID to end'); if (id) send('kill ' + id); };
 put.onclick = () => send('c ' + t.value);
 get.onclick = () => send('g');
 async function upload(file) {
   if (!file || up.disabled || v.hidden) return;
   up.disabled = true; send('f ' + file.name);
   for (let i = 0; i < file.size && (direct() || ws.readyState === 1); i += 262144) {
+    while (paused && (direct() || ws.readyState === 1)) await new Promise(r => setTimeout(r, 200));
     send(await file.slice(i, i + 262144).arrayBuffer());
     note.textContent = `Sending ${Math.round(i / file.size * 100)}%`;
     while ((direct() ? channel : ws).bufferedAmount > 1e6 && (direct() || ws.readyState === 1)) await new Promise(r => setTimeout(r, 20));
@@ -222,6 +325,7 @@ snd.onclick = () => {
   else { actx = new AudioContext(); send('au on'); snd.textContent = 'Sound off'; }
   snd.blur();
 };
+pw.onchange = () => { if (pw.value && confirm(pw.value + ' the other computer?')) send('pw ' + pw.value); pw.value = ''; pw.blur(); };
 shot.onclick = () => v.toBlob(b => save(b, 'tervia-screenshot.png'));
 let recorder = null;
 rec.onclick = () => {
