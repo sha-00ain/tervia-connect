@@ -1,3 +1,4 @@
+#![cfg_attr(windows, windows_subsystem = "windows")]
 use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -158,7 +159,59 @@ fn tls_config(data: &Path, host: &str) -> Result<Arc<rustls::ServerConfig>, Box<
     Ok(Arc::new(config))
 }
 
-fn main() -> Res {
+// A double click opens the app without a terminal window; commands attach to one below.
+fn main() {
+    #[cfg(windows)]
+    if std::env::args().len() > 1 {
+        use windows::Win32::System::Console::{AllocConsole, AttachConsole, ATTACH_PARENT_PROCESS};
+        unsafe {
+            if AttachConsole(ATTACH_PARENT_PROCESS).is_err() {
+                let _ = AllocConsole();
+            }
+        }
+    }
+    std::panic::set_hook(Box::new(|info| show_error(&info.to_string())));
+    if let Err(e) = start() {
+        show_error(&e.to_string());
+        std::process::exit(1);
+    }
+}
+
+/// Never fail silently: without a terminal the person needs to see the reason.
+fn show_error(text: &str) {
+    eprintln!("error: {text}");
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+        let text = windows::core::HSTRING::from(text);
+        MessageBoxW(None, &text, windows::core::w!("Tervia Connect"), MB_OK | MB_ICONERROR);
+    }
+}
+
+/// Settings changed in the app window.
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
+fn apply_setting(message: &str) -> Res {
+    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).ok_or("no home folder")?;
+    let data = PathBuf::from(home).join(".tervia");
+    match message.split_once(' ').unwrap_or((message, "")) {
+        ("flags", list) => {
+            const OFFERED: [&str; 7] = ["--ask", "--view-only", "--paired-only", "--no-files", "--no-clipboard", "--no-power", "--allow-terminal"];
+            let old = std::fs::read_to_string(data.join("options")).unwrap_or_default();
+            let kept = old.lines().filter(|l| !OFFERED.contains(l));
+            let new: Vec<&str> = kept.chain(list.split(' ').filter(|f| OFFERED.contains(f))).collect();
+            std::fs::write(data.join("options"), new.join("\n"))?;
+        }
+        ("password", password) if password.chars().count() >= 8 => {
+            let salt = hex(&random::<16>()?);
+            std::fs::write(data.join("password"), format!("{salt} {}", password_hash(&salt, password)))?;
+        }
+        ("auto", value) => autostart(value == "on")?,
+        _ => {}
+    }
+    Ok(())
+}
+
+fn start() -> Res {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     #[cfg_attr(not(any(windows, target_os = "linux")), allow(unused_variables))]
     let windowed = args.is_empty();
@@ -385,7 +438,7 @@ fn main() -> Res {
         let url = format!("{}/ws/host/{id}?key={key}", base.replacen("http", "ws", 1));
         #[cfg(any(windows, target_os = "linux"))]
         if windowed {
-            open_window(format!("{base}/#{id}"), code_shown.clone());
+            open_window(format!("{base}/#{id}"), code_shown.clone(), host.options.join(" "));
         }
         loop {
             if let Err(e) = cloud_session(&url, &host) {
@@ -425,7 +478,7 @@ fn main() -> Res {
     let listener = TcpListener::bind(addr)?;
     #[cfg(any(windows, target_os = "linux"))]
     if windowed {
-        open_window(format!("http://{addr}"), code_shown.clone());
+        open_window(format!("http://{addr}"), code_shown.clone(), host.options.join(" "));
     }
     for stream in listener.incoming().flatten() {
         let (host, tls) = (host.clone(), tls.clone());
@@ -518,18 +571,14 @@ fn watched(transport: &mut dyn Transport, host: &Host, link: Option<rtc::Link>, 
 
 /// Started by double click: show the app window instead of the console.
 #[cfg(any(windows, target_os = "linux"))]
-fn open_window(link: String, code: String) {
-    #[cfg(windows)]
-    unsafe {
-        let _ = windows::Win32::System::Console::FreeConsole();
-    }
+fn open_window(link: String, code: String, flags: String) {
     // Without a display there is no window to open.
     if cfg!(target_os = "linux") && std::env::var_os("DISPLAY").is_none() && std::env::var_os("WAYLAND_DISPLAY").is_none() {
         return;
     }
     std::thread::spawn(move || {
-        if let Err(e) = gui::run(&link, &code) {
-            eprintln!("window: {e}");
+        if let Err(e) = gui::run(&link, &code, &flags) {
+            show_error(&format!("The app window could not open: {e}\nInstall the Microsoft Edge WebView2 Runtime and try again."));
             std::process::exit(1);
         }
     });

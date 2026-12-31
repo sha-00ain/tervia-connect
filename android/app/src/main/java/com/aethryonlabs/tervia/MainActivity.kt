@@ -3,6 +3,10 @@ package com.aethryonlabs.tervia
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Typeface
+import android.graphics.drawable.RippleDrawable
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.media.projection.MediaProjectionManager
@@ -46,29 +50,79 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS", "android.permission.RECORD_AUDIO"), 2)
     }
 
+    private val dark get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    private val blue = Color.rgb(21, 128, 240)
+    private val surface get() = Color.parseColor(if (dark) "#141B2A" else "#FFFFFF")
+    private val backdrop get() = Color.parseColor(if (dark) "#0B101A" else "#EEF2F8")
+    private val ink get() = Color.parseColor(if (dark) "#E9EDF6" else "#111A2C")
+    private val faded get() = Color.parseColor(if (dark) "#93A0B8" else "#66728A")
+
+    private fun round(color: Int, radius: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(radius).toFloat() }
+
+    private fun text(value: String, size: Float, color: Int = ink, bold: Boolean = false) = label(value, size).apply {
+        setTextColor(color)
+        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    }
+
+    private fun pill(value: String, filled: Boolean, action: () -> Unit) = button(value) { action() }.apply {
+        textSize = 15f; minHeight = dp(52); stateListAnimator = null
+        background = RippleDrawable(ColorStateList.valueOf(0x33808080), round(if (filled) blue else backdrop, 14), null)
+        setTextColor(if (filled) Color.WHITE else ink)
+    }
+
+    private fun card(page: LinearLayout, title: String, detail: String): LinearLayout {
+        val box = column().apply { background = round(surface, 20); elevation = dp(2).toFloat() }
+        box.addView(text(title, 18f, bold = true))
+        box.addView(text(detail, 13f, faded))
+        page.addView(box, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        return box
+    }
+
+    private fun LinearLayout.action(view: View) = addView(view, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+
     private fun home() {
         web?.destroy(); web = null
-        val page = column().apply { fitsSystemWindows = true }
+        window.statusBarColor = backdrop
+        window.navigationBarColor = backdrop
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = if (dark) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        actionBar?.hide()
+        val page = column()
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(label("Tervia Connect", 22f), LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(button("♥ Support", true) { open("support_url") })
-        top.addView(button("⋮") { about() }.apply { contentDescription = "About" }, LinearLayout.LayoutParams(dp(56), -2))
+        top.addView(text("Tervia Connect", 24f, bold = true), LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(pill("♥ Support", true) { open("support_url") }.apply { textSize = 13f; minHeight = dp(40); background = round(blue, 22) })
+        top.addView(pill("⋮", false) { about() }.apply { contentDescription = "About"; background = round(surface, 22) },
+            LinearLayout.LayoutParams(dp(48), -2).apply { leftMargin = dp(8) })
         page.addView(top)
-        page.addView(label("Control a computer or another phone"))
-        page.addView(button("Connect to a device", true) { askLink() })
+
+        val control = card(page, "Control a device", "Connect to a computer or another phone")
+        control.action(pill("Connect", true) { askLink() })
+
+        val share = card(page, "Share this phone", "Let someone you trust see and control it")
+        if (HostService.code.isEmpty()) share.action(pill("Start sharing", true) { share() })
+        else {
+            share.addView(text(HostService.code, 34f, bold = true).apply { letterSpacing = 0.15f; setTextIsSelectable(true) })
+            share.addView(text(HostService.link, 13f, faded).apply { setTextIsSelectable(true) })
+            share.action(pill("Send link and code", true) {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${HostService.link}\nCode: ${HostService.code}"), null))
+            })
+            share.action(pill("Stop sharing", false) { stopService(Intent(this, HostService::class.java)); window.decorView.postDelayed({ home() }, 300) })
+        }
+        if (Touch.instance == null) share.action(pill("Allow remote touch", false) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
+
+        val saved = card(page, "My devices", "Tap to connect, hold to remove")
         val devices = JSONObject(prefs.getString("devices", "{}")!!)
-        for (name in devices.keys()) page.addView(button(name) { connect(devices.getString(name)) }.apply {
+        for (name in devices.keys()) saved.action(pill(name, false) { connect(devices.getString(name)) }.apply {
             setOnLongClickListener { devices.remove(name); prefs.edit().putString("devices", devices.toString()).apply(); home(); true }
         })
-        page.addView(button("Save a device") { saveDevice() })
-        page.addView(label("Let someone control this phone"))
-        if (HostService.code.isEmpty()) page.addView(button("Share this phone") { share() })
-        else {
-            page.addView(label("Open this link:\n${HostService.link}\n\nCode: ${HostService.code}", 17f).apply { setTextIsSelectable(true) })
-            page.addView(button("Stop sharing") { stopService(Intent(this, HostService::class.java)); home() })
-        }
-        page.addView(button("Allow remote touch (Accessibility)") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) })
-        setContentView(ScrollView(this).apply { addView(page) })
+        saved.action(pill("+ Save a device", false) { saveDevice() })
+
+        setContentView(ScrollView(this).apply { setBackgroundColor(backdrop); fitsSystemWindows = true; isFillViewport = true; addView(page) })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (web == null) home()
     }
 
     /** "Share to Tervia Connect" offers text or a file to the connected viewer. */

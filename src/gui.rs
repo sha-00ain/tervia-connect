@@ -35,19 +35,20 @@ pub fn show() {
     }
 }
 
-pub fn run(link: &str, code: &str) -> Result<(), Box<dyn std::error::Error>> {
+pub fn run(link: &str, code: &str, flags: &str) -> Result<(), Box<dyn std::error::Error>> {
     let qr = qrcode::QrCode::new(link)?.render::<qrcode::render::svg::Color>().min_dimensions(180, 180).build();
     let page = include_str!("home.html")
         .replace("{{LINK}}", link)
         .replace("{{CODE}}", code)
         .replace("{{QR}}", &qr)
+        .replace("{{FLAGS}}", flags)
         .replace("{{VERSION}}", env!("CARGO_PKG_VERSION"))
         .replace("{{REPO}}", option_env!("GITHUB_REPOSITORY").unwrap_or("YOUR_GITHUB_USERNAME/tervia-connect"));
     let mut builder = EventLoopBuilder::new();
     builder.with_any_thread(true);
     let event_loop = builder.build();
     let _ = PROXY.set(event_loop.create_proxy());
-    let window = WindowBuilder::new().with_title("Tervia Connect").with_inner_size(LogicalSize::new(440.0, 720.0)).build(&event_loop)?;
+    let window = WindowBuilder::new().with_title("Tervia Connect").with_inner_size(LogicalSize::new(980.0, 660.0)).build(&event_loop)?;
     let builder = WebViewBuilder::new()
         .with_custom_protocol("tervia".into(), move |_, request| {
             let (kind, body): (&str, Cow<'static, [u8]>) = match request.uri().path() {
@@ -62,6 +63,14 @@ pub fn run(link: &str, code: &str) -> Result<(), Box<dyn std::error::Error>> {
             response
         })
         .with_url(HOME)
+        .with_ipc_handler(|request| {
+            // Only the built-in home page may change settings.
+            if request.uri().to_string().starts_with(HOME) {
+                if let Err(e) = super::apply_setting(request.body()) {
+                    super::show_error(&e.to_string());
+                }
+            }
+        })
         .with_new_window_req_handler(|url| {
             // Outside links open in the default browser.
             if url.starts_with("https://") {
